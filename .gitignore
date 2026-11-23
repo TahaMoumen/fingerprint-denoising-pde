@@ -1,0 +1,16 @@
+# Environnement
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Données (téléchargées, pas versionnées)
+data/*
+!data/README.md
+!data/telecharger.sh
+
+# Poids du réseau (trop lourds pour Git)
+results/*.pth
+*:Zone.Identifier
+
+SUIVI.md

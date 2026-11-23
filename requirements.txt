@@ -1,0 +1,14 @@
+# Calcul scientifique
+numpy
+scipy
+ 
+# Images et métriques (PSNR, SSIM, lecture des TIFF)
+scikit-image
+tifffile
+ 
+# Figures
+matplotlib
+ 
+# Notebooks dans VS Code
+ipykernel
+ 
