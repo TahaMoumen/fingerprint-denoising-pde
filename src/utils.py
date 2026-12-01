@@ -12,10 +12,8 @@ from skimage.metrics import peak_signal_noise_ratio, structural_similarity
 DATA = Path(__file__).resolve().parent.parent / "data"
 
 
-# ---------------------------------------------------------------------
-# 1. Chargement des images
-# ---------------------------------------------------------------------
 
+# 1. Chargement des images
 def list_fingerprints(base="fvc2004_DB1_B"):
     """Liste triée des fichiers .tif d'une base FVC (dans data/)."""
     files = sorted((DATA / base).rglob("*.tif"))
@@ -58,13 +56,7 @@ def crop_fingerprint(image):
     return image[haut:bas + 1, gauche:droite + 1]
 
 
-
-
-
-# ---------------------------------------------------------------------
 # 2. Bruits (cours, section 2.1) : gaussien (additif) et sel et poivre (impulsionnel)
-# ---------------------------------------------------------------------
-
 def add_gaussian_noise(image, sigma=25, rng=None):
     """
     Bruit gaussien additif N(0, (sigma/255)^2), sigma sur l'échelle 0-255.
@@ -87,10 +79,7 @@ def add_salt_pepper(image, p=0.05, rng=None):
     return noisy
 
 
-# ---------------------------------------------------------------------
 # 3. Métriques (cours, section 2.4 + PSNR/SSIM)
-# ---------------------------------------------------------------------
-
 def rmse(clean, u):
     """Erreur quadratique moyenne, racine : sqrt( moyenne (u - x)^2 )."""
     return np.sqrt(np.mean((u - clean) ** 2))
@@ -137,3 +126,21 @@ def sweep(method, clean, noisy, param_name, values):
         resultats.append((v, all_metrics(clean, u)))
     meilleur = max(resultats, key=lambda r: r[1]["PSNR"])[0]
     return resultats, meilleur
+
+
+# binarisation des crêtes (Otsu) et score Dice
+from skimage.filters import threshold_otsu
+
+def binarize(image):
+    """
+    Binarisation d'Otsu : seuil choisi automatiquement en maximisant la
+    variance entre les deux classes (crêtes / vallées).
+    Les crêtes sont sombres → True là où l'image est sous le seuil.
+    """
+    img = np.clip(image, 0, 1)
+    return img < threshold_otsu(img)
+
+
+def dice(a, b):
+    """Score Dice entre deux masques : 2|A ∩ B| / (|A| + |B|), entre 0 et 1."""
+    return 2 * np.sum(a & b) / (np.sum(a) + np.sum(b))
