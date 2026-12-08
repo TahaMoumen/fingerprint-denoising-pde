@@ -2,10 +2,12 @@
 Filtrage dans le domaine de Fourier (cours : théorème de convolution).
 
 Principe : u = TF⁻¹( H · TF(y) ).
+np.fft.fft2 n'a pas le facteur 1/(MN) de la TFD du cours (§ 1.6.2) : ça ne change
+rien au filtrage, car np.fft.ifft2 divise par MN au retour.
 H est la fonction de transfert : elle dit, pour chaque fréquence, quelle part on garde
 (1 = on garde, 0 = on coupe).
 
-Fréquences en cycles par pixel : de 0 (fond uniforme) à 0,5 (un pixel sur deux).
+Fréquences en cycles par pixel : de 0 (fond uniforme) à 0,5 sur chaque axe (un pixel sur deux).
 Exprimées ainsi, elles ont le même sens sur les deux axes, même si l'image est
 rectangulaire (l'anneau des crêtes redevient un cercle).
 """
@@ -28,8 +30,11 @@ def apply_transfer(image, transfer, pad=16):
     Applique une fonction de transfert H = transfer(D) dans le domaine de Fourier.
 
     La FFT suppose l'image périodique : le bord droit « touche » le bord gauche,
-    ce qui crée de faux contours. On ajoute donc une bordure par réflexion (pad
-    pixels, comme Neumann), on filtre, puis on retire la bordure.
+    ce qui crée un saut, donc de faux contours et des oscillations. On ajoute une
+    bordure de pad pixels par réflexion autour du pixel de bord (np.pad mode="reflect",
+    f(0) = f(2), comme le cours), on filtre, puis on retire la bordure.
+    La réflexion ne supprime pas le saut périodique : elle le repousse à pad pixels
+    de l'image, assez loin pour que ses effets soient amortis dans la zone utile.
     """
     p = np.pad(image, pad, mode="reflect")
     H = transfer(frequency_radius(p.shape))
@@ -38,11 +43,14 @@ def apply_transfer(image, transfer, pad=16):
 
 
 # ---------------------------------------------------------------------
-# Passe-bas de Butterworth : on garde les fréquences D <= D0 (environ)
+# Passe-bas de Butterworth (cours, § 1.6.2) : H ≈ 1 sous D0, H(D0) = 1/2, H -> 0 au-delà
 # ---------------------------------------------------------------------
 
 def lowpass_butterworth(image, D0=0.2, n=2):
-    """H = 1 / (1 + (D/D0)^(2n)). Coupure progressive, n règle la raideur."""
+    """
+    H = 1 / (1 + (D/D0)^(2n)). Coupure progressive, n règle la raideur.
+    (Le polycopié écrit 1 / (1 + D/D0)^(2n) : il manque une parenthèse.)
+    """
     return apply_transfer(image, lambda D: 1.0 / (1.0 + (D / D0) ** (2 * n)))
 
 

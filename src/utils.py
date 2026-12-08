@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 from skimage import io, img_as_float
 from skimage.metrics import peak_signal_noise_ratio, structural_similarity
+from skimage.filters import threshold_otsu
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 
@@ -50,7 +51,8 @@ def fingerprint_bbox(image):
 def crop_fingerprint(image):
     """
     Découpe le rectangle qui contient l'empreinte (voir fingerprint_bbox).
-    Pourquoi : environ 90 % de l'image est du fond blanc, qui dominerait les métriques.
+    Pourquoi : en moyenne 79 % de l'image est du blanc pur (64 à 93 % selon l'empreinte),
+    qui dominerait les métriques.
     """
     haut, bas, gauche, droite = fingerprint_bbox(image)
     return image[haut:bas + 1, gauche:droite + 1]
@@ -79,7 +81,7 @@ def add_salt_pepper(image, p=0.05, rng=None):
     return noisy
 
 
-# 3. Métriques (cours, section 2.4 + PSNR/SSIM)
+# 3. Métriques : RMSE et SNR (cours, section 2.4), PSNR et SSIM (hors cours, articles)
 def rmse(clean, u):
     """Erreur quadratique moyenne, racine : sqrt( moyenne (u - x)^2 )."""
     return np.sqrt(np.mean((u - clean) ** 2))
@@ -87,18 +89,22 @@ def rmse(clean, u):
 
 def snr(clean, u):
     """
-    Rapport signal sur bruit du cours : sum x^2 / sum (u - x)^2, en dB.
+    Rapport signal sur bruit du cours : sum x^2 / sum (u - x)^2.
+    Le cours donne le rapport seul ; je l'exprime en dB (10 log10 du rapport).
     """
     return 10 * np.log10(np.sum(clean ** 2) / np.sum((u - clean) ** 2))
 
 
 def psnr(clean, u):
-    """PSNR = 20 log10(1 / RMSE) pour des images dans [0, 1], en dB."""
+    """PSNR = 10 log10(MAX² / MSE) = 20 log10(1 / RMSE), car MAX = 1 (images dans [0, 1]), en dB."""
     return peak_signal_noise_ratio(clean, u, data_range=1.0)
 
 
 def ssim(clean, u):
-    """SSIM entre 0 et 1 : structure, contraste, luminosité."""
+    """
+    SSIM (Wang et al., 2004) : luminosité, contraste et structure, par fenêtres 7×7
+    (réglage par défaut de scikit-image), moyenné sur l'image. Entre -1 et 1.
+    """
     return structural_similarity(clean, u, data_range=1.0)
 
 
@@ -128,13 +134,13 @@ def sweep(method, clean, noisy, param_name, values):
     return resultats, meilleur
 
 
-# binarisation des crêtes (Otsu) et score Dice
-from skimage.filters import threshold_otsu
+# 4. Binarisation des crêtes (Otsu) et score Dice (hors cours : le cours seuille avec un T choisi)
 
 def binarize(image):
     """
-    Binarisation d'Otsu : seuil choisi automatiquement en maximisant la
-    variance entre les deux classes (crêtes / vallées).
+    Binarisation d'Otsu : seuil t choisi automatiquement en maximisant la variance
+    entre les deux classes (crêtes / vallées) : σ_B²(t) = ω0(t) ω1(t) (μ0(t) − μ1(t))²,
+    avec ω0, ω1 les proportions de pixels sous / au-dessus de t et μ0, μ1 leurs moyennes.
     Les crêtes sont sombres → True là où l'image est sous le seuil.
     """
     img = np.clip(image, 0, 1)

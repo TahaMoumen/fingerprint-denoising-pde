@@ -10,10 +10,12 @@ import numpy as np
 def neighbour_differences(u):
     """
     Différences vers les 4 voisins (N, S, E, O).
-    np.pad(mode='edge') = condition de Neumann homogène (du/dn = 0).
+    Bords : réflexion autour du pixel de bord, comme dans le cours (u(0) = u(2)),
+    c'est np.pad(mode="reflect"). Version discrète de la condition de Neumann
+    (du/dn = 0), centrée donc d'ordre 2.
     np.roll serait périodique : le bord haut serait mélangé au bord bas.
     """
-    p = np.pad(u, 1, mode="edge")
+    p = np.pad(u, 1, mode="reflect")
     return (p[:-2, 1:-1] - u,   # Nord
             p[2:, 1:-1] - u,    # Sud
             p[1:-1, 2:] - u,    # Est
@@ -25,13 +27,15 @@ def laplacian(u):
     return sum(neighbour_differences(u))
 
 
-def heat_equation(u0, T, dt=0.2, check_cfl=True):
+def heat_equation(u0, T, dt=0.02, check_cfl=True):
     """
     du/dt = Laplacien(u), u(0) = u0. Schéma d'Euler explicite.
     Stabilité en 2D (h = 1) : dt <= 1/4.
-    Solution exacte au temps T = convolution par une gaussienne
-    d'écart-type sqrt(2T).
+    En continu (sur R²), la solution au temps T est la convolution par une
+    gaussienne d'écart-type sqrt(2T).
     """
+    # On ajuste dt pour tomber pile sur T : dt_eff = T / n_steps <= dt.
+    # (Si on demande dt = 0.26 avec T = 1, on obtient 4 pas de 0.25 : stable.)
     n_steps = int(np.ceil(T / dt))
     dt_eff = T / n_steps
     if check_cfl and dt_eff > 0.25:
@@ -49,6 +53,9 @@ def gradient(u):
     """
     Gradient discret par différences avant.
     Dernière ligne / colonne : gradient nul (condition de Neumann).
+    Pour la TV, je garde cette discrétisation (et non la réflexion du cours) :
+    c'est elle qui permet de construire -div comme l'adjoint exact du gradient,
+    donc de garantir que l'énergie discrète décroît (vérifié dans le notebook 03).
     """
     gx = np.zeros_like(u)
     gy = np.zeros_like(u)
@@ -60,7 +67,7 @@ def gradient(u):
 def divergence(px, py):
     """
     Divergence discrète par différences arrière.
-    Construite comme l'adjoint du gradient : <grad u, p> = -<u, div p>
+    Construite pour que -div soit l'adjoint du gradient : <grad u, p> = -<u, div p>
     (version discrète de l'intégration par parties). Garantit que la
     descente de gradient fait bien décroître l'énergie discrète.
     """

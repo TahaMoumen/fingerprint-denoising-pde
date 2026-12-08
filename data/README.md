@@ -1,7 +1,7 @@
 # Données
 
 Base d'empreintes **FVC2004 DB1_B** (Fingerprint Verification Competition, BioLab, université de Bologne) :
-10 doigts × 8 prises = 80 images TIFF de 640×480 à 500 dpi, capteur optique, en téléchargement libre.
+10 doigts × 8 prises = 80 images TIFF de 480 × 640 pixels (480 lignes, 640 colonnes) à 500 dpi, capteur optique, en téléchargement libre.
 
 ## Téléchargement
 
